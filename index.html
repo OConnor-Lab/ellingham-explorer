@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ellingham Diagram Explorer</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --border: #dcdcd8;
+  --text: #191919;
+  --text2: #5f5f5f;
+  --grid: #ececea;
+  --axis: #9a9a96;
+  --line: #9b9b97;
+  --line-hi: #3d3d3b;
+  --gas: #2b2b2b;
+  --selA: #257de0;
+  --selB: #f47230;
+  --rayO: #6a4ce2;
+  --rayH: #00a888;
+  --rayC: #e24d8b;
+  --fill-ox: rgba(37,125,224,0.08);
+  --chip: #f0f0ee;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #121212; --surface: #1b1b1b; --border: #333; --text: #efefef; --text2: #a3a3a3;
+    --grid: #262626; --axis: #6e6e6e; --line: #7a7a7a; --line-hi: #d8d8d8; --gas: #e6e6e6;
+    --selA: #338ced; --selB: #e76624; --rayO: #9887ef; --rayH: #00a888; --rayC: #e24d8b;
+    --fill-ox: rgba(51,140,237,0.12); --chip: #262626;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: var(--bg); color: var(--text); }
+header { padding: 14px 22px 8px; }
+header h1 { margin: 0; font-size: 21px; font-weight: 650; }
+header .sub { color: var(--text2); font-size: 13px; margin-top: 2px; }
+.wrap { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; padding: 6px 22px 22px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.side { display: flex; flex-direction: column; gap: 12px; }
+.card h2 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text2); margin: 0 0 8px; font-weight: 650; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.modes button, .btn { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--chip); color: var(--text); cursor: pointer; text-align: left; }
+.modes button.on { border-color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--text); }
+.modes button .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.hint { color: var(--text2); font-size: 12.5px; margin-top: 8px; min-height: 36px; }
+.row { display: flex; align-items: center; gap: 8px; }
+input[type=range] { width: 100%; }
+.tval { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 92px; text-align: right; }
+.rlist { max-height: 340px; overflow: auto; margin: 0 -4px; padding: 0 4px; }
+.rgroup { font-size: 12px; color: var(--text2); margin: 8px 0 3px; font-weight: 600; }
+.ritem { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 1px 0; }
+.ritem label { cursor: pointer; flex: 1; }
+.ritem .tag { font-size: 11px; color: var(--text2); }
+.ritem .ab { font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; color: #fff; }
+.btnrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.btn.small { font-size: 12px; padding: 3px 8px; }
+.raylist .ray { display: grid; grid-template-columns: 12px 1fr 92px 22px; gap: 6px; align-items: center; margin: 4px 0; font-size: 13px; }
+.raylist input { width: 100%; font: inherit; font-size: 13px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); }
+.raylist .x { border: none; background: none; color: var(--text2); cursor: pointer; font-size: 16px; padding: 0; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.plotcard { padding: 8px 8px 4px; position: relative; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--text2); padding: 2px 8px 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid; }
+svg#plot { width: 100%; height: auto; display: block; user-select: none; touch-action: none; }
+svg text { font-family: inherit; }
+#tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 9px; font-size: 12.5px; box-shadow: 0 2px 10px rgba(0,0,0,.12); display: none; max-width: 300px; z-index: 5; }
+#tip b { font-weight: 650; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; }
+.panel p { margin: 4px 0; }
+.panel .eqn { font-weight: 600; }
+.panel .muted { color: var(--text2); font-size: 12.5px; }
+.panel table, .ranktable { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.panel td, .panel th, .ranktable td, .ranktable th { padding: 3px 6px; border-bottom: 1px solid var(--grid); text-align: left; }
+.panel th, .ranktable th { color: var(--text2); font-weight: 600; }
+.ranktable td.num, .ranktable th.num, .panel td.num { text-align: right; }
+.good { font-weight: 650; }
+details summary { cursor: pointer; font-weight: 600; }
+.help ol { margin: 6px 0 6px 18px; padding: 0; }
+.help li { margin: 3px 0; }
+.foot { color: var(--text2); font-size: 12px; }
+.check { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 3px 0; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12.5px; padding: 3px 10px; border: none; background: var(--chip); color: var(--text); cursor: pointer; }
+.seg button.on { background: var(--text); color: var(--surface); }
+@media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ellingham Diagram Explorer</h1>
+  <div class="sub">Standard Gibbs energy of oxide formation per mole O₂, with p(O₂), H₂/H₂O and CO/CO₂ nomographs. Lines are computed from tabulated thermochemical data (sources below).</div>
+</header>
+
+<div class="wrap">
+  <aside class="side">
+    <div class="card">
+      <h2>Tool</h2>
+      <div class="modes" id="modes">
+        <button data-mode="select" class="on">Select reactions</button>
+        <button data-mode="eq">Equilibrium point</button>
+        <button data-mode="O"><span class="sw" style="background:var(--rayO)"></span>Draw p(O₂)</button>
+        <button data-mode="H"><span class="sw" style="background:var(--rayH)"></span>Draw H₂/H₂O</button>
+        <button data-mode="C"><span class="sw" style="background:var(--rayC)"></span>Draw CO/CO₂</button>
+        <button data-mode="T">Set temperature</button>
+      </div>
+      <div class="hint" id="hint"></div>
+    </div>
+
+    <div class="card">
+      <h2>Temperature</h2>
+      <div class="row">
+        <input type="range" id="tslider" min="298" max="2273" step="1">
+        <span class="tval" id="tval"></span>
+      </div>
+      <div class="row" style="margin-top:8px; justify-content:space-between">
+        <span class="muted" style="font-size:12.5px;color:var(--text2)">Units</span>
+        <span class="seg" id="units"><button data-u="C" class="on">°C</button><button data-u="K">K</button></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Atmosphere lines</h2>
+      <div class="raylist" id="raylist"></div>
+      <div class="btnrow">
+        <button class="btn small" data-add="O">+ p(O₂)</button>
+        <button class="btn small" data-add="H">+ H₂/H₂O</button>
+        <button class="btn small" data-add="C">+ CO/CO₂</button>
+        <button class="btn small" id="clearrays">Clear</button>
+      </div>
+      <div class="hint" style="min-height:0">Values are log₁₀ of p(O₂) in atm, of p(H₂)/p(H₂O), or of p(CO)/p(CO₂).</div>
+    </div>
+
+    <div class="card">
+      <h2>Reactions</h2>
+      <div class="rlist" id="rlist"></div>
+      <div class="btnrow">
+        <button class="btn small" id="showclassic">Classic set</button>
+        <button class="btn small" id="showall">All</button>
+        <button class="btn small" id="shownone">None</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Display</h2>
+      <label class="check"><input type="checkbox" id="optScales" checked> Nomograph scales</label>
+      <label class="check"><input type="checkbox" id="optMarkers" checked> Phase-change markers</label>
+      <label class="check"><input type="checkbox" id="optConstr" checked> Construction lines to scales</label>
+      <label class="check"><input type="checkbox" id="optCursor" checked> Temperature cursor</label>
+    </div>
+  </aside>
+
+  <section class="main">
+    <div class="card plotcard">
+      <div class="legend" id="legend"></div>
+      <svg id="plot" viewBox="0 0 1100 818" aria-label="Ellingham diagram"></svg>
+      <div id="tip"></div>
+    </div>
+
+    <div class="panels">
+      <div class="card panel" id="panelCompare"></div>
+      <div class="card panel" id="panelEq"></div>
+      <div class="card panel" id="panelAtm"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Stability ranking at the cursor temperature (table view)</summary>
+        <div id="rank" style="margin-top:8px; overflow:auto"></div>
+      </details>
+    </div>
+
+    <div class="card help">
+      <details>
+        <summary>How to use it: the hand constructions</summary>
+        <p><b>Reading the diagram.</b> Each line is ΔG° = −RT ln K for oxidation per mole O₂, written as metal + O₂ = oxide. The equilibrium oxygen pressure obeys RT ln p(O₂)<sub>eq</sub> = ΔG°. A lower line means a more stable oxide.</p>
+        <ol>
+          <li><b>Relative stability of two oxides.</b> Choose <i>Select reactions</i> and click two lines. Between them, the metal of the lower line reduces the oxide of the upper line. The panel writes out the exchange reaction, its ΔG° = ΔG°<sub>A</sub> − ΔG°<sub>B</sub>, and any crossover temperature where the order flips. The shaded band is the driving force.</li>
+          <li><b>Reaction direction in a given p(O₂).</b> Choose <i>Draw p(O₂)</i> and drag from anywhere in the plot. The line pivots on point O (ΔG° = 0 at 0 K) and has slope R ln p(O₂). Where it lies above a reaction line the metal oxidizes. Where it lies below, the oxide is reduced. The crossing is the temperature at which that atmosphere is in equilibrium with metal and oxide.</li>
+          <li><b>H₂/H₂O atmospheres.</b> Choose <i>Draw H₂/H₂O</i> and drag. The line pivots on point H and follows ΔG°(2H₂ + O₂ = 2H₂O) − 2RT ln(p<sub>H₂</sub>/p<sub>H₂O</sub>). Its intersection with the temperature cursor fixes the p(O₂) that mixture sets at that T; a construction line from O through that point reads it off the p(O₂) scale. Its intersection with a reaction line gives the temperature at which that gas ratio is in equilibrium with metal and oxide.</li>
+          <li><b>CO/CO₂ atmospheres.</b> The same, about point C, using 2CO + O₂ = 2CO₂.</li>
+          <li><b>Equilibrium at a fixed temperature.</b> Choose <i>Equilibrium point</i> and click a reaction line (drag to slide along it). Lines from O, H and C through that point extend to the three scales and give the equilibrium p(O₂), H₂/H₂O ratio and CO/CO₂ ratio at that temperature.</li>
+        </ol>
+        <p class="foot">The pivots H and C are the 0 K intercepts of straight-line fits, as on a printed diagram. Every number in the panels comes from the tabulated ΔG°(T), not from the fits, so curves of constant H₂/H₂O or CO/CO₂ bend slightly where the data do.</p>
+      </details>
+    </div>
+
+    <div class="card foot">
+      <b>Data.</b> ΔG° is computed as Σν Δ<sub>f</sub>G°(T) from the NIST-JANAF Thermochemical Tables (Chase, 4th ed., 1998) for Al₂O₃, BaO, CaO, CoO, Co₃O₄, Cr₂O₃, CuO, Cu₂O, Fe₃O₄, Fe₂O₃, HgO, Li₂O, MgO, MoO₂, Na₂O, PbO, SiO₂, TiO₂, ZrO₂, CO, CO₂ and H₂O(g). The elements are in their JANAF reference states, so melting and boiling of the metal appear as kinks. Wüstite FeO, NiO, SnO₂ and Ag₂O use FactSage FactPS values from 773 to 1773 K, joined to the 298 K value and extrapolated beyond. ZnO and MnO (marked ≈) use 298 K CODATA/NBS data with ΔCp = 0 plus the metal's transition enthalpies, so they are approximate to roughly ±10 kJ at high T. Standard state 1 bar (JANAF) or 1 atm (FactPS); the difference is negligible on this scale. Construction details and checks are in <code>tools/build_data.py</code>.
+    </div>
+  </section>
+</div>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+const D = window.ELLINGHAM_DATA;
+const R = D.R;                 // kJ/mol/K
+const LN10 = Math.LN10;
+const RX = {};
+D.reactions.forEach(r => RX[r.id] = r);
+
+// ---------------------------------------------------------------- config
+const LABEL = { Ag2O:"Ag₂O", HgO:"HgO", CuO:"Cu₂O→CuO", Cu2O:"Cu₂O", PbO:"PbO", NiO:"NiO", CoO:"CoO",
+  Co3O4:"CoO→Co₃O₄", MoO2:"MoO₂", Fe2O3:"Fe₃O₄→Fe₂O₃", Fe3O4:"FeO→Fe₃O₄", FeO:"FeO", Fe3O4m:"Fe→Fe₃O₄",
+  SnO2:"SnO₂", ZnO:"ZnO", Cr2O3:"Cr₂O₃", MnO:"MnO", Na2O:"Na₂O", SiO2:"SiO₂", TiO2:"TiO₂", Li2O:"Li₂O",
+  BaO:"BaO", ZrO2:"ZrO₂", Al2O3:"Al₂O₃", MgO:"MgO", CaO:"CaO", CO2:"C→CO₂", CO:"C→CO", CO_CO2:"CO→CO₂", H2O:"H₂→H₂O" };
+const CLASSIC = ["Ag2O","Cu2O","PbO","NiO","CoO","FeO","SnO2","ZnO","Cr2O3","MnO","SiO2","TiO2","Al2O3","MgO","CaO","CO2","CO","CO_CO2","H2O"];
+// Segments outside the stability field of the phases involved are drawn dashed.
+const METASTABLE = { FeO: [[0, 843]], Fe3O4: [[0, 843]], Fe3O4m: [[843, 1e9]] };
+const GROUPS = [["metal","Metal / oxide"],["higher","Higher oxides"],["gas","Carbon and hydrogen"]];
+
+const W = 1100, H = 818;
+const M = { l: 74, r: 200, t: 64, b: 128 };
+const X0 = M.l, X1 = W - M.r, Y0 = M.t, Y1 = H - M.b;
+const TMIN = 0, TMAX = 2273.15, GMIN = -1300, GMAX = 200;
+const T298 = 298.15;
+const sx = T => X0 + (T - TMIN) / (TMAX - TMIN) * (X1 - X0);
+const sy = g => Y0 + (GMAX - g) / (GMAX - GMIN) * (Y1 - Y0);
+const ix = px => TMIN + (px - X0) / (X1 - X0) * (TMAX - TMIN);
+const iy = py => GMAX - (py - Y0) / (Y1 - Y0) * (GMAX - GMIN);
+
+// ---------------------------------------------------------------- state
+const S = {
+  mode: "select", unit: "C", T: 1273.15,
+  visible: new Set(CLASSIC), A: null, B: null,
+  rays: [ ], eq: null, nextId: 1,
+  showScales: true, showMarkers: true, showConstr: true, showCursor: true,
+  hover: null, drag: null
+};
+
+// ---------------------------------------------------------------- thermo
+function G(id, T) {
+  const p = RX[id].pts;
+  if (T < p[0][0] - 1e-9 || T > p[p.length - 1][0] + 1e-9) return null;
+  let lo = 0, hi = p.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (p[mid][0] <= T) lo = mid; else hi = mid; }
+  const [a, ga] = p[lo], [b, gb] = p[hi];
+  return b === a ? ga : ga + (gb - ga) * (T - a) / (b - a);
+}
+const Tlast = id => RX[id].pts[RX[id].pts.length - 1][0];
+const PIV = { O: 0, H: RX.H2O.fit.A, C: RX.CO_CO2.fit.A };
+const GASREF = { H: "H2O", C: "CO_CO2" };
+
+// y-value of an atmosphere line (kJ/mol O2) at T. v = log10 of p(O2), pH2/pH2O or pCO/pCO2.
+function rayY(kind, v, T) {
+  if (kind === "O") return R * T * LN10 * v;
+  const ref = GASREF[kind];
+  const exact = t => G(ref, t) - 2 * R * t * LN10 * v;
+  if (T >= T298) return exact(Math.min(T, Tlast(ref)));
+  const y298 = exact(T298);
+  return PIV[kind] + (y298 - PIV[kind]) * T / T298;
+}
+// log10 value of the atmosphere line through (T, y)
+function rayV(kind, T, y) {
+  if (T <= 1) return null;
+  if (kind === "O") return y / (R * T * LN10);
+  const ref = GASREF[kind];
+  if (T >= T298) return (G(ref, T) - y) / (2 * R * T * LN10);
+  const y298 = PIV[kind] + (y - PIV[kind]) * T298 / T;
+  return (G(ref, T298) - y298) / (2 * R * T298 * LN10);
+}
+// equilibrium log10 values at (T, y)
+const logpO2 = (T, y) => y / (R * T * LN10);
+const logH = (T, y) => (G("H2O", T) - y) / (2 * R * T * LN10);
+const logC = (T, y) => (G("CO_CO2", T) - y) / (2 * R * T * LN10);
+
+// where an atmosphere line leaves the plot: right edge, bottom or top
+function rayExit(kind, v) {
+  const yR = rayY(kind, v, TMAX);
+  if (yR >= GMIN && yR <= GMAX) return { edge: "right", T: TMAX, y: yR };
+  const target = yR < GMIN ? GMIN : GMAX;
+  let a = 1, b = TMAX;
+  const f = t => rayY(kind, v, t) - target;
+  const fa = f(a);
+  if ((fa > 0) === (f(b) > 0)) return null;
+  for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if ((f(m) > 0) === (fa > 0)) a = m; else b = m; }
+  return { edge: yR < GMIN ? "bottom" : "top", T: (a + b) / 2, y: target };
+}
+
+// temperatures where f(T) - g(T) changes sign
+function crossings(f, g, lo = T298, hi = TMAX) {
+  const out = []; let pT = null, pd = null;
+  for (let T = lo; T <= hi + 1e-6; T += 4) {
+    const a = f(T), b = g(T);
+    if (a == null || b == null) { pT = null; continue; }
+    const d = a - b;
+    if (pT !== null && d !== 0 && (d > 0) !== (pd > 0)) {
+      let x0 = pT, x1 = T;
+      for (let i = 0; i < 40; i++) { const m = (x0 + x1) / 2; const dm = f(m) - g(m); if ((dm > 0) === (pd > 0)) x0 = m; else x1 = m; }
+      out.push((x0 + x1) / 2);
+    }
+    pT = T; pd = d;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- formatting
+const fmtT = T => S.unit === "C" ? `${Math.round(T - 273.15)} °C` : `${Math.round(T)} K`;
+const fmtG = g => `${g < 0 ? "−" : ""}${Math.abs(g).toFixed(0)} kJ`;
+const minus = s => String(s).replace(/-/g, "−");
+function pow10html(v, digits = 1) {
+  if (v == null || !isFinite(v)) return "–";
+  if (Math.abs(v) < 2.5) { const x = Math.pow(10, v); return x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toPrecision(2); }
+  return `10<sup>${minus(v.toFixed(digits))}</sup>`;
+}
+function supSVG(v, digits) {
+  return `10<tspan dy="-6" font-size="0.78em">${minus(v.toFixed(digits))}</tspan>`;
+}
+function species(eq) {
+  const [l, r] = eq.split(" = ");
+  const strip = t => t.replace(/^[0-9/]+/, "");
+  const L = l.split(" + ").filter(t => t !== "O₂"), Rr = r.split(" + ");
+  return { left: L, right: Rr, red: L.map(strip).join(" + "), ox: Rr.map(strip).join(" + ") };
+}
+function exchangeEq(a, b) {   // a's reductant + b's oxide = a's oxide + b's reductant
+  const A = species(RX[a].eq), B = species(RX[b].eq);
+  return `${[...A.left, ...B.right].join(" + ")} = ${[...A.right, ...B.left].join(" + ")}`;
+}
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+// ---------------------------------------------------------------- drawing
+const svg = document.getElementById("plot");
+const css = n => `var(--${n})`;
+
+function pathFor(fn, lo, hi, n = 160, extra = []) {
+  const Ts = []; for (let i = 0; i <= n; i++) Ts.push(lo + (hi - lo) * i / n);
+  extra.forEach(t => { if (t > lo && t < hi) Ts.push(t); }); Ts.sort((a, b) => a - b);
+  let d = "", pen = false;
+  for (const T of Ts) {
+    const y = fn(T);
+    if (y == null) { pen = false; continue; }
+    const yc = Math.max(GMIN - 40, Math.min(GMAX + 40, y));
+    d += (pen ? "L" : "M") + sx(T).toFixed(1) + " " + sy(yc).toFixed(1);
+    pen = true;
+  }
+  return d;
+}
+function reactionPath(id, lo, hi) {
+  const p = RX[id].pts.filter(q => q[0] >= lo - 1e-9 && q[0] <= hi + 1e-9 && q[0] <= TMAX);
+  const pts = [];
+  if (G(id, lo) != null && (!p.length || p[0][0] > lo)) pts.push([lo, G(id, lo)]);
+  pts.push(...p);
+  const hiT = Math.min(hi, TMAX);
+  if (G(id, hiT) != null && pts.length && pts[pts.length - 1][0] < hiT) pts.push([hiT, G(id, hiT)]);
+  return pts.map((q, i) => (i ? "L" : "M") + sx(q[0]).toFixed(1) + " " + sy(q[1]).toFixed(1)).join("");
+}
+function segments(id) {  // [{lo, hi, meta}]
+  const lo = RX[id].pts[0][0], hi = Math.min(Tlast(id), TMAX);
+  const ms = (METASTABLE[id] || []).map(([a, b]) => [Math.max(a, lo), Math.min(b, hi)]).filter(([a, b]) => b > a);
+  const cuts = new Set([lo, hi]); ms.forEach(([a, b]) => { cuts.add(a); cuts.add(b); });
+  const c = [...cuts].sort((a, b) => a - b), out = [];
+  for (let i = 0; i < c.length - 1; i++) {
+    const mid = (c[i] + c[i + 1]) / 2;
+    out.push({ lo: c[i], hi: c[i + 1], meta: ms.some(([a, b]) => mid > a && mid < b) });
+  }
+  return out;
+}
+
+const RAYCOL = { O: "rayO", H: "rayH", C: "rayC" };
+const RAYNAME = { O: "p(O₂)", H: "H₂/H₂O", C: "CO/CO₂" };
+const LANE_R = { O: X1 + 10, H: X1 + 72, C: X1 + 134 };
+const LANE_B = { O: Y1 + 14, H: Y1 + 46, C: Y1 + 78 };
+
+function scaleTicks(kind) {
+  const range = kind === "O" ? [-220, 6] : [-16, 18];
+  const ticks = [];
+  for (let k = range[0]; k <= range[1]; k++) {
+    const e = rayExit(kind, k);
+    if (!e || e.edge === "top") continue;
+    ticks.push({ k, ...e, px: e.edge === "right" ? sy(e.y) : sx(e.T) });
+  }
+  // greedy labelling, round numbers first
+  const pri = k => (k % 10 === 0 ? 0 : k % 5 === 0 ? 1 : k % 2 === 0 ? 2 : 3);
+  const kept = { right: [], bottom: [] };
+  [...ticks].sort((a, b) => pri(a.k) - pri(b.k) || Math.abs(a.k) - Math.abs(b.k)).forEach(t => {
+    const gap = t.edge === "right" ? 13 : 30;
+    if (kept[t.edge].every(o => Math.abs(o.px - t.px) >= gap)) { kept[t.edge].push(t); t.label = true; }
+  });
+  return ticks;
+}
+
+function laneLabel(kind, e, v, digits, cls = "") {
+  // returns svg for a value label on the scale lane where a line exits
+  const col = css(RAYCOL[kind]);
+  if (!e || e.edge === "top") return "";
+  if (e.edge === "right") {
+    const x = LANE_R[kind], y = sy(e.y);
+    return `<line x1="${X1}" y1="${y}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="1" stroke-dasharray="2 2"/>
+      <rect x="${x - 2}" y="${y - 9}" width="52" height="17" rx="4" fill="${col}"/>
+      <text x="${x + 24}" y="${y + 4}" font-size="11.5" text-anchor="middle" fill="#fff" font-weight="600">${supSVG(v, digits)}</text>`;
+  }
+  const x = sx(e.T), y = LANE_B[kind];
+  return `<line x1="${x}" y1="${Y1}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="1" stroke-dasharray="2 2"/>
+    <rect x="${x - 26}" y="${y - 2}" width="52" height="17" rx="4" fill="${col}"/>
+    <text x="${x}" y="${y + 11}" font-size="11.5" text-anchor="middle" fill="#fff" font-weight="600">${supSVG(v, digits)}</text>`;
+}
+
+function drawRay(kind, v, opts = {}) {
+  const col = css(RAYCOL[kind]);
+  const e = rayExit(kind, v);
+  const hi = e ? e.T : TMAX;
+  const extra = [T298];
+  let s = `<path d="${pathFor(T => rayY(kind, v, T), 0, hi, 120, extra)}" fill="none" stroke="${col}" stroke-width="${opts.w || 2}" ${opts.dash ? `stroke-dasharray="${opts.dash}"` : ""} opacity="${opts.op || 1}"/>`;
+  if (opts.label !== false) s += laneLabel(kind, e, v, opts.digits ?? 1);
+  return s;
+}
+
+function render() {
+  let s = "";
+  const vis = D.reactions.filter(r => S.visible.has(r.id) || r.id === S.A || r.id === S.B || (S.eq && r.id === S.eq.id));
+  // defs + clip
+  s += `<defs><clipPath id="clip"><rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}"/></clipPath></defs>`;
+  s += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" fill="var(--surface)" stroke="var(--axis)"/>`;
+  // grid + y axis
+  for (let g = GMIN; g <= GMAX; g += 100) {
+    s += `<line x1="${X0}" x2="${X1}" y1="${sy(g)}" y2="${sy(g)}" stroke="${g === 0 ? "var(--axis)" : "var(--grid)"}" stroke-width="${g === 0 ? 1.2 : 1}"/>`;
+    s += `<text x="${X0 - 7}" y="${sy(g) + 4}" font-size="12" text-anchor="end" fill="var(--text2)">${minus(g)}</text>`;
+  }
+  s += `<text transform="translate(18 ${(Y0 + Y1) / 2}) rotate(-90)" font-size="13" text-anchor="middle" fill="var(--text)">ΔG° = RT ln p(O₂)  (kJ per mol O₂)</text>`;
+  // T axis on top
+  const tt = S.unit === "C" ? { step: 200, from: 0, to: 2000, off: 273.15 } : { step: 250, from: 0, to: 2250, off: 0 };
+  for (let t = tt.from; t <= tt.to + 1e-6; t += tt.step) {
+    const T = t + tt.off, x = sx(T);
+    s += `<line x1="${x}" x2="${x}" y1="${Y0}" y2="${Y1}" stroke="var(--grid)"/>`;
+    s += `<line x1="${x}" x2="${x}" y1="${Y0 - 5}" y2="${Y0}" stroke="var(--axis)"/>`;
+    s += `<text x="${x}" y="${Y0 - 9}" font-size="12" text-anchor="middle" fill="var(--text2)">${t}</text>`;
+  }
+  if (S.unit === "C") s += `<text x="${X0}" y="${Y0 - 9}" font-size="11" text-anchor="middle" fill="var(--text2)">−273</text>`;
+  s += `<text x="${(X0 + X1) / 2}" y="${Y0 - 34}" font-size="13" text-anchor="middle" fill="var(--text)">Temperature (${S.unit === "C" ? "°C" : "K"})</text>`;
+
+  // nomograph scales
+  if (S.showScales) {
+    ["O", "H", "C"].forEach(kind => {
+      const col = css(RAYCOL[kind]);
+      const ticks = scaleTicks(kind);
+      const xr = LANE_R[kind], yb = LANE_B[kind];
+      s += `<line x1="${xr}" y1="${Y0}" x2="${xr}" y2="${Y1}" stroke="${col}" stroke-width="1.5" opacity=".55"/>`;
+      s += `<line x1="${X0}" y1="${yb}" x2="${X1}" y2="${yb}" stroke="${col}" stroke-width="1.5" opacity=".55"/>`;
+      s += `<text x="${xr + 2}" y="${Y0 - 28}" font-size="11.5" fill="var(--text)" font-weight="600">${RAYNAME[kind]}</text>`;
+      s += `<text x="${X1 + 6}" y="${yb + 4}" font-size="11.5" fill="var(--text)" font-weight="600">${RAYNAME[kind]}</text>`;
+      let lastR = -1e9, lastB = -1e9;
+      ticks.sort((a, b) => a.px - b.px).forEach(t => {
+        if (!t.label) {
+          if (t.edge === "right") { if (Math.abs(t.px - lastR) < 3.5) return; lastR = t.px; }
+          else { if (Math.abs(t.px - lastB) < 3.5) return; lastB = t.px; }
+        }
+        if (t.edge === "right") {
+          s += `<line x1="${xr}" x2="${xr + (t.label ? 7 : 4)}" y1="${t.px}" y2="${t.px}" stroke="${col}"/>`;
+          if (t.label) s += `<text x="${xr + 10}" y="${t.px + 4}" font-size="10.5" fill="var(--text2)">${supSVG(t.k, 0)}</text>`;
+        } else {
+          s += `<line x1="${t.px}" x2="${t.px}" y1="${yb}" y2="${yb + (t.label ? 7 : 4)}" stroke="${col}"/>`;
+          if (t.label) s += `<text x="${t.px}" y="${yb + 19}" font-size="10.5" text-anchor="middle" fill="var(--text2)">${supSVG(t.k, 0)}</text>`;
+        }
+      });
+    });
+    s += `<text x="${X0}" y="${H - 4}" font-size="10.5" fill="var(--text2)">Scales: p(O₂) in atm; H₂/H₂O = p(H₂)/p(H₂O); CO/CO₂ = p(CO)/p(CO₂). Read a line where it leaves the plot.</text>`;
+  }
+
+  // pivots
+  [["O", 0, "rayO"], ["H", PIV.H, "rayH"], ["C", PIV.C, "rayC"]].forEach(([n, g, c]) => {
+    s += `<circle cx="${X0}" cy="${sy(g)}" r="5" fill="var(--${c})" stroke="var(--surface)" stroke-width="2"/>`;
+    s += `<text x="${X0 + 8}" y="${sy(g) - 7}" font-size="13" font-weight="700" fill="var(--${c})">${n}</text>`;
+  });
+
+  s += `<g clip-path="url(#clip)">`;
+  // shaded driving force between A and B
+  if (S.A && S.B) {
+    const lo = Math.max(RX[S.A].pts[0][0], RX[S.B].pts[0][0]), hi = Math.min(Tlast(S.A), Tlast(S.B), TMAX);
+    let d = "";
+    for (let i = 0; i <= 200; i++) { const T = lo + (hi - lo) * i / 200; d += (i ? "L" : "M") + sx(T) + " " + sy(G(S.A, T)); }
+    for (let i = 200; i >= 0; i--) { const T = lo + (hi - lo) * i / 200; d += "L" + sx(T) + " " + sy(G(S.B, T)); }
+    s += `<path d="${d}Z" fill="var(--fill-ox)"/>`;
+  }
+  // reaction lines
+  vis.forEach(r => {
+    const isA = r.id === S.A, isB = r.id === S.B, isH = S.hover === r.id, isE = S.eq && S.eq.id === r.id;
+    const col = isA ? css("selA") : isB ? css("selB") : r.group === "gas" ? css("gas") : css(isH || isE ? "line-hi" : "line");
+    const w = isA || isB ? 3 : isH || isE ? 2.6 : r.group === "gas" ? 2 : 1.6;
+    segments(r.id).forEach(sg => {
+      const dash = sg.meta ? "5 4" : r.group === "higher" ? "1.5 3" : (r.approx ? "8 3" : "");
+      s += `<path d="${reactionPath(r.id, sg.lo, sg.hi)}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""} stroke-linejoin="round"/>`;
+    });
+  });
+  // atmosphere lines
+  S.rays.forEach(ray => { s += drawRay(ray.kind, ray.v, { label: false }); });
+  // temperature cursor
+  if (S.showCursor) {
+    s += `<line x1="${sx(S.T)}" x2="${sx(S.T)}" y1="${Y0}" y2="${Y1}" stroke="var(--text)" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>`;
+  }
+  // cursor ∩ gas lines: the p(O2) a mixture sets at T
+  if (S.showCursor) S.rays.filter(r => r.kind !== "O").forEach(ray => {
+    const y = rayY(ray.kind, ray.v, S.T);
+    if (S.showConstr) s += drawRay("O", logpO2(S.T, y), { w: 1.2, dash: "4 3", label: false, op: .8 });
+    s += `<circle cx="${sx(S.T)}" cy="${sy(y)}" r="4.5" fill="var(--${RAYCOL[ray.kind]})" stroke="var(--surface)" stroke-width="1.5"/>`;
+  });
+  // equilibrium construction
+  if (S.eq) {
+    const y = G(S.eq.id, S.eq.T);
+    if (y != null) {
+      if (S.showConstr) {
+        s += drawRay("O", logpO2(S.eq.T, y), { w: 1.4, dash: "5 3", label: false });
+        s += drawRay("H", logH(S.eq.T, y), { w: 1.4, dash: "5 3", label: false });
+        s += drawRay("C", logC(S.eq.T, y), { w: 1.4, dash: "5 3", label: false });
+      }
+      s += `<circle cx="${sx(S.eq.T)}" cy="${sy(y)}" r="6" fill="var(--text)" stroke="var(--surface)" stroke-width="2"/>`;
+    }
+  }
+  // crossings of atmosphere lines with A/B (or all visible if none selected)
+  const targets = (S.A || S.B) ? [S.A, S.B].filter(Boolean) : vis.map(r => r.id);
+  S.rays.forEach(ray => targets.forEach(id => {
+    crossings(T => G(id, T), T => rayY(ray.kind, ray.v, T)).forEach(T => {
+      s += `<circle cx="${sx(T)}" cy="${sy(G(id, T))}" r="4" fill="var(--surface)" stroke="var(--${RAYCOL[ray.kind]})" stroke-width="2"/>`;
+    });
+  }));
+  // A/B crossovers
+  if (S.A && S.B) crossings(T => G(S.A, T), T => G(S.B, T)).forEach(T => {
+    s += `<circle cx="${sx(T)}" cy="${sy(G(S.A, T))}" r="6" fill="none" stroke="var(--text)" stroke-width="2"/>`;
+  });
+  // phase-change markers
+  if (S.showMarkers) vis.forEach(r => r.markers.forEach(m => {
+    if (m.T > TMAX || m.T < r.pts[0][0]) return;
+    const g = G(r.id, m.T); if (g == null) return;
+    const x = sx(m.T), y = sy(g);
+    const what = { M: "melts", B: "boils", S: "sublimes" }[m.kind];
+    const who = m.who === "metal" ? species(r.eq).red : species(r.eq).ox;
+    const shape = m.who === "metal"
+      ? `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="var(--surface)" stroke="var(--text2)"/>`
+      : `<circle cx="${x}" cy="${y}" r="6.5" fill="var(--surface)" stroke="var(--text2)"/>`;
+    s += `<g>${shape}<text x="${x}" y="${y + 3.6}" font-size="9" text-anchor="middle" font-weight="700" fill="var(--text)">${m.kind}</text><title>${esc(who)} ${what} at ${fmtT(m.T)}</title></g>`;
+  }));
+  s += `</g>`;
+
+  // value labels for atmosphere lines (outside clip)
+  S.rays.forEach(ray => { s += laneLabel(ray.kind, rayExit(ray.kind, ray.v), ray.v, 1); });
+  if (S.eq && S.showConstr) {
+    const y = G(S.eq.id, S.eq.T);
+    if (y != null) {
+      const vO = logpO2(S.eq.T, y), vH = logH(S.eq.T, y), vC = logC(S.eq.T, y);
+      s += laneLabel("O", rayExit("O", vO), vO, 1) + laneLabel("H", rayExit("H", vH), vH, 1) + laneLabel("C", rayExit("C", vC), vC, 1);
+    }
+  }
+  if (S.showConstr && S.showCursor) S.rays.filter(r => r.kind !== "O").forEach(ray => {
+    const v = logpO2(S.T, rayY(ray.kind, ray.v, S.T));
+    s += laneLabel("O", rayExit("O", v), v, 1);
+  });
+
+  // line labels, left of the 298 K start, de-collided
+  const labs = vis.map(r => ({ id: r.id, y: sy(G(r.id, r.pts[0][0])) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 11.5) labs[i].y = labs[i - 1].y + 11.5;
+  for (let i = labs.length - 1; i >= 0; i--) {
+    const lim = i === labs.length - 1 ? Y1 - 3 : labs[i + 1].y - 11.5;
+    if (labs[i].y > lim) labs[i].y = lim;
+  }
+  labs.forEach(l => {
+    const r = RX[l.id];
+    const col = l.id === S.A ? css("selA") : l.id === S.B ? css("selB") : "var(--text)";
+    const y0 = sy(G(l.id, r.pts[0][0])), xl = sx(r.pts[0][0]);
+    s += `<line x1="${xl - 3}" y1="${l.y - 3.5}" x2="${xl}" y2="${y0}" stroke="var(--axis)" stroke-width=".7"/>`;
+    s += `<text x="${xl - 5}" y="${l.y}" font-size="11" text-anchor="end" fill="${col}" font-weight="${l.id === S.A || l.id === S.B ? 700 : 500}">${LABEL[l.id]}${r.approx ? " ≈" : ""}</text>`;
+  });
+
+  // live drag preview
+  if (S.drag && S.drag.kind) s += drawRay(S.drag.kind, S.drag.v, { w: 2.5 });
+
+  svg.innerHTML = s;
+  renderPanels();
+}
+
+// ---------------------------------------------------------------- panels
+function stable(id, T, y) {   // which side is stable when the atmosphere sits at y
+  const sp = species(RX[id].eq), g = G(id, T);
+  return y > g ? sp.ox : sp.red;
+}
+function renderPanels() {
+  // compare
+  const pc = document.getElementById("panelCompare");
+  if (!S.A) pc.innerHTML = `<h2>Compare two reactions</h2><p class="muted">Choose <b>Select reactions</b> and click two lines on the diagram, or use the A/B buttons in the reaction list.</p>`;
+  else if (!S.B) pc.innerHTML = `<h2>Compare two reactions</h2><p><span class="ab" style="background:var(--selA);color:#fff;padding:0 5px;border-radius:4px;font-weight:700">A</span> <span class="eqn">${RX[S.A].eq}</span></p><p class="muted">Click a second line.</p>`;
+  else {
+    const a = S.A, b = S.B, T = S.T, ga = G(a, T), gb = G(b, T);
+    const xs = crossings(t => G(a, t), t => G(b, t));
+    let h = `<h2>Compare two reactions</h2>
+      <table><tr><td><span style="background:var(--selA);color:#fff;padding:0 5px;border-radius:4px;font-weight:700">A</span></td><td class="eqn">${RX[a].eq}</td><td class="num">${ga == null ? "–" : fmtG(ga)}</td></tr>
+      <tr><td><span style="background:var(--selB);color:#fff;padding:0 5px;border-radius:4px;font-weight:700">B</span></td><td class="eqn">${RX[b].eq}</td><td class="num">${gb == null ? "–" : fmtG(gb)}</td></tr></table>`;
+    if (ga != null && gb != null) {
+      const dg = ga - gb;
+      const fwd = dg < 0;
+      const eq = fwd ? exchangeEq(a, b) : exchangeEq(b, a);
+      const K = -Math.abs(dg) / (R * T * LN10);
+      const lower = fwd ? a : b, upper = fwd ? b : a;
+      h += `<p style="margin-top:8px">At ${fmtT(T)}, line ${fwd ? "A" : "B"} is lower, so</p>
+        <p class="eqn">${eq}</p>
+        <p>ΔG° = ${fmtG(-Math.abs(dg))} per mol O₂ (K = ${pow10html(-K)}). ${esc(species(RX[lower].eq).red)} reduces ${esc(species(RX[upper].eq).ox)}.</p>`;
+    }
+    h += xs.length
+      ? `<p>The lines cross at <b>${xs.map(fmtT).join(", ")}</b>; the order of stability flips there.</p>`
+      : `<p class="muted">The lines do not cross between 25 °C and 2000 °C.</p>`;
+    h += `<p class="muted">Drag the temperature cursor to follow the driving force (shaded band).</p>`;
+    pc.innerHTML = h;
+  }
+  // equilibrium
+  const pe = document.getElementById("panelEq");
+  if (!S.eq || G(S.eq.id, S.eq.T) == null) {
+    pe.innerHTML = `<h2>Equilibrium at fixed T</h2><p class="muted">Choose <b>Equilibrium point</b> and click a reaction line. Lines from O, H and C through that point give the equilibrium p(O₂), H₂/H₂O and CO/CO₂.</p>`;
+  } else {
+    const { id, T } = S.eq, y = G(id, T), sp = species(RX[id].eq);
+    const vO = logpO2(T, y), vH = logH(T, y), vC = logC(T, y);
+    pe.innerHTML = `<h2>Equilibrium at fixed T</h2>
+      <p class="eqn">${RX[id].eq}</p>
+      <p>At ${fmtT(T)}: ΔG° = ${fmtG(y)}</p>
+      <table>
+        <tr><td><span class="sw" style="background:var(--rayO)"></span></td><td>p(O₂)<sub>eq</sub></td><td class="num">${pow10html(vO)} atm</td></tr>
+        <tr><td><span class="sw" style="background:var(--rayH)"></span></td><td>(p<sub>H₂</sub>/p<sub>H₂O</sub>)<sub>eq</sub></td><td class="num">${pow10html(vH)}</td></tr>
+        <tr><td><span class="sw" style="background:var(--rayC)"></span></td><td>(p<sub>CO</sub>/p<sub>CO₂</sub>)<sub>eq</sub></td><td class="num">${pow10html(vC)}</td></tr>
+      </table>
+      <p class="muted">Higher p(O₂), or a lower H₂/H₂O or CO/CO₂ ratio, oxidizes ${esc(sp.red)} to ${esc(sp.ox)}. A lower p(O₂) or higher ratio reduces ${esc(sp.ox)}.${RX[id].note ? " " + esc(RX[id].note) : ""}</p>`;
+  }
+  // atmospheres
+  const pa = document.getElementById("panelAtm");
+  if (!S.rays.length) {
+    pa.innerHTML = `<h2>Atmospheres</h2><p class="muted">Draw a p(O₂), H₂/H₂O or CO/CO₂ line by dragging on the diagram, or add one with the buttons on the left. Each line is checked against ${S.A || S.B ? "the selected reactions" : "every visible reaction"}.</p>`;
+  } else {
+    const targets = (S.A || S.B) ? [S.A, S.B].filter(Boolean) : D.reactions.filter(r => S.visible.has(r.id) && r.group !== "gas").map(r => r.id);
+    let h = `<h2>Atmospheres</h2>`;
+    S.rays.forEach(ray => {
+      const yT = rayY(ray.kind, ray.v, S.T);
+      const unit = ray.kind === "O" ? " atm" : "";
+      h += `<p style="margin-top:8px"><span class="sw" style="background:var(--${RAYCOL[ray.kind]})"></span> <b>${RAYNAME[ray.kind]} = ${pow10html(ray.v)}${unit}</b>`;
+      if (ray.kind !== "O") h += ` <span class="muted">sets p(O₂) = ${pow10html(logpO2(S.T, yT))} atm at ${fmtT(S.T)}</span>`;
+      h += `</p><table><tr><th>Reaction</th><th>At ${fmtT(S.T)}</th><th>Equilibrium T</th></tr>`;
+      targets.forEach(id => {
+        const g = G(id, S.T);
+        const xs = crossings(T => G(id, T), T => rayY(ray.kind, ray.v, T));
+        const st = g == null ? "–" : stable(id, S.T, yT);
+        let xtxt = xs.length ? xs.map(T => {
+          const below = stable(id, Math.max(T298, T - 15), rayY(ray.kind, ray.v, Math.max(T298, T - 15)));
+          const above = stable(id, T + 15, rayY(ray.kind, ray.v, T + 15));
+          return `${fmtT(T)} <span class="muted">(${esc(below)} below, ${esc(above)} above)</span>`;
+        }).join("<br>") : `<span class="muted">none in range</span>`;
+        h += `<tr><td>${LABEL[id]}</td><td class="good">${esc(st)} stable</td><td>${xtxt}</td></tr>`;
+      });
+      h += `</table>`;
+    });
+    // ray-ray intersections: the T at which a gas mixture sets a given p(O2)
+    const os = S.rays.filter(r => r.kind === "O"), gs = S.rays.filter(r => r.kind !== "O");
+    if (os.length && gs.length) {
+      h += `<p style="margin-top:8px"><b>Where the lines meet</b></p>`;
+      os.forEach(o => gs.forEach(gr => {
+        const xs = crossings(T => rayY("O", o.v, T), T => rayY(gr.kind, gr.v, T));
+        h += `<p class="muted">${RAYNAME[gr.kind]} = ${pow10html(gr.v)} gives p(O₂) = ${pow10html(o.v)} atm at ${xs.length ? xs.map(fmtT).join(", ") : "no temperature in range"}.</p>`;
+      }));
+    }
+    pa.innerHTML = h;
+  }
+  // ranking table
+  const rows = D.reactions.filter(r => S.visible.has(r.id) && G(r.id, S.T) != null)
+    .map(r => ({ r, g: G(r.id, S.T) })).sort((a, b) => a.g - b.g);
+  document.getElementById("rank").innerHTML = `<table class="ranktable"><tr><th>Reaction (per mol O₂)</th><th class="num">ΔG° at ${fmtT(S.T)}</th><th class="num">log p(O₂)<sub>eq</sub> (atm)</th><th class="num">log (H₂/H₂O)<sub>eq</sub></th><th class="num">log (CO/CO₂)<sub>eq</sub></th><th>Source</th></tr>` +
+    rows.map(({ r, g }) => `<tr><td>${r.eq}${r.approx ? " ≈" : ""}</td><td class="num">${minus(g.toFixed(1))}</td><td class="num">${minus(logpO2(S.T, g).toFixed(2))}</td><td class="num">${minus(logH(S.T, g).toFixed(2))}</td><td class="num">${minus(logC(S.T, g).toFixed(2))}</td><td class="muted" style="font-size:11.5px">${esc(r.src)}</td></tr>`).join("") + `</table>`;
+}
+
+// ---------------------------------------------------------------- sidebar
+const HINTS = {
+  select: "Click a line to make it A, a second for B. Click A or B again to clear it. Click empty space to move the temperature cursor.",
+  eq: "Click a reaction line to place the equilibrium point; drag along the line to change T.",
+  O: "Drag anywhere: the line pivots on O. Hold Shift to snap to whole decades.",
+  H: "Drag anywhere: the line pivots on H. Hold Shift to snap to whole decades.",
+  C: "Drag anywhere: the line pivots on C. Hold Shift to snap to whole decades.",
+  T: "Click or drag on the diagram to move the temperature cursor."
+};
+function setMode(m) {
+  S.mode = m;
+  document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  document.getElementById("hint").textContent = HINTS[m];
+}
+function renderSidebar() {
+  const tsl = document.getElementById("tslider");
+  tsl.value = S.T; document.getElementById("tval").textContent = fmtT(S.T);
+  document.querySelectorAll("#units button").forEach(b => b.classList.toggle("on", b.dataset.u === S.unit));
+  // reactions list
+  let h = "";
+  GROUPS.forEach(([g, name]) => {
+    h += `<div class="rgroup">${name}</div>`;
+    D.reactions.filter(r => r.group === g).forEach(r => {
+      const ab = r.id === S.A ? `<span class="ab" style="background:var(--selA)">A</span>` : r.id === S.B ? `<span class="ab" style="background:var(--selB)">B</span>` : "";
+      h += `<div class="ritem"><input type="checkbox" id="cb_${r.id}" data-id="${r.id}" ${S.visible.has(r.id) ? "checked" : ""}>
+        <label for="cb_${r.id}" title="${esc(r.src)}">${r.eq}${r.approx ? ' <span class="tag">≈</span>' : ""}</label>${ab}</div>`;
+    });
+  });
+  document.getElementById("rlist").innerHTML = h;
+  // rays
+  document.getElementById("raylist").innerHTML = S.rays.length ? S.rays.map(r => `
+    <div class="ray"><span class="sw" style="background:var(--${RAYCOL[r.kind]})"></span><span>log ${RAYNAME[r.kind]}</span>
+    <input type="number" step="0.5" value="${+r.v.toFixed(2)}" data-ray="${r.id}"><button class="x" data-del="${r.id}" title="Remove">×</button></div>`).join("")
+    : `<div class="hint" style="margin-top:0;min-height:0">No lines yet.</div>`;
+}
+function update() { renderSidebar(); render(); }
+
+document.getElementById("modes").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.mode); });
+document.getElementById("units").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { S.unit = b.dataset.u; update(); } });
+document.getElementById("tslider").addEventListener("input", e => { S.T = +e.target.value; if (S.eq) S.eq.T = S.T; document.getElementById("tval").textContent = fmtT(S.T); render(); });
+document.getElementById("rlist").addEventListener("change", e => {
+  const id = e.target.dataset.id; if (!id) return;
+  if (e.target.checked) S.visible.add(id); else { S.visible.delete(id); if (S.A === id) S.A = null; if (S.B === id) S.B = null; }
+  update();
+});
+document.getElementById("showclassic").onclick = () => { S.visible = new Set(CLASSIC); update(); };
+document.getElementById("showall").onclick = () => { S.visible = new Set(D.reactions.map(r => r.id)); update(); };
+document.getElementById("shownone").onclick = () => { S.visible = new Set(); S.A = S.B = null; update(); };
+document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
+  const k = b.dataset.add; S.rays.push({ id: S.nextId++, kind: k, v: k === "O" ? -10 : 0 }); update();
+});
+document.getElementById("clearrays").onclick = () => { S.rays = []; update(); };
+document.getElementById("raylist").addEventListener("input", e => {
+  const id = +e.target.dataset.ray; if (!id) return;
+  const r = S.rays.find(q => q.id === id); const v = parseFloat(e.target.value);
+  if (r && isFinite(v)) { r.v = v; render(); }
+});
+document.getElementById("raylist").addEventListener("click", e => {
+  const id = +e.target.dataset.del; if (!id) return; S.rays = S.rays.filter(q => q.id !== id); update();
+});
+[["optScales", "showScales"], ["optMarkers", "showMarkers"], ["optConstr", "showConstr"], ["optCursor", "showCursor"]].forEach(([el, k]) => {
+  document.getElementById(el).addEventListener("change", e => { S[k] = e.target.checked; render(); });
+});
+
+// ---------------------------------------------------------------- pointer
+const tip = document.getElementById("tip");
+function svgPoint(ev) {
+  const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function inPlot(p) { return p.x >= X0 && p.x <= X1 && p.y >= Y0 && p.y <= Y1; }
+function nearest(p, tolPx = 9) {
+  const T = ix(p.x); let best = null, bd = tolPx;
+  D.reactions.forEach(r => {
+    if (!(S.visible.has(r.id) || r.id === S.A || r.id === S.B)) return;
+    const g = G(r.id, T); if (g == null || T > TMAX) return;
+    const d = Math.abs(sy(g) - p.y); if (d < bd) { bd = d; best = r.id; }
+  });
+  return best;
+}
+const clampT = T => Math.max(T298, Math.min(TMAX, T));
+function rayFromPoint(kind, p, snap) {
+  const T = Math.max(5, ix(p.x)), y = iy(p.y);
+  let v = rayV(kind, T, y);
+  if (v == null || !isFinite(v)) return null;
+  v = snap ? Math.round(v) : Math.round(v * 10) / 10;
+  return v;
+}
+
+svg.addEventListener("pointerdown", ev => {
+  const p = svgPoint(ev); if (!inPlot(p)) return;
+  svg.setPointerCapture(ev.pointerId);
+  const near = nearest(p);
+  if (S.mode === "select") {
+    if (near) {
+      if (near === S.A) S.A = null;
+      else if (near === S.B) S.B = null;
+      else if (!S.A) S.A = near;
+      else if (!S.B) S.B = near;
+      else S.B = near;
+      if (!S.A && S.B) { S.A = S.B; S.B = null; }
+      update();
+    } else { S.drag = { T: true }; S.T = clampT(ix(p.x)); update(); }
+  } else if (S.mode === "T") {
+    S.drag = { T: true }; S.T = clampT(ix(p.x)); if (S.eq) S.eq.T = S.T; update();
+  } else if (S.mode === "eq") {
+    const id = near || (S.eq && S.eq.id);
+    if (id) { S.eq = { id, T: clampT(ix(p.x)) }; S.T = S.eq.T; S.drag = { eq: true }; update(); }
+  } else {
+    const v = rayFromPoint(S.mode, p, ev.shiftKey);
+    if (v != null) { S.drag = { kind: S.mode, v }; render(); }
+  }
+});
+svg.addEventListener("pointermove", ev => {
+  const p = svgPoint(ev);
+  if (S.drag) {
+    if (S.drag.T) { S.T = clampT(ix(p.x)); if (S.eq) S.eq.T = S.T; renderSidebarT(); render(); }
+    else if (S.drag.eq) { S.eq.T = clampT(ix(p.x)); S.T = S.eq.T; renderSidebarT(); render(); }
+    else if (S.drag.kind) { const v = rayFromPoint(S.drag.kind, p, ev.shiftKey); if (v != null) { S.drag.v = v; render(); } }
+    showTip(ev, p);
+    return;
+  }
+  if (!inPlot(p)) { hideTip(); if (S.hover) { S.hover = null; render(); } return; }
+  const near = nearest(p);
+  if (near !== S.hover) { S.hover = near; render(); }
+  svg.style.cursor = near && (S.mode === "select" || S.mode === "eq") ? "pointer" : "crosshair";
+  showTip(ev, p);
+});
+svg.addEventListener("pointerup", ev => {
+  if (S.drag && S.drag.kind) { S.rays.push({ id: S.nextId++, kind: S.drag.kind, v: S.drag.v }); }
+  S.drag = null; update();
+});
+svg.addEventListener("pointerleave", () => { hideTip(); if (S.hover) { S.hover = null; render(); } });
+function renderSidebarT() { document.getElementById("tslider").value = S.T; document.getElementById("tval").textContent = fmtT(S.T); }
+function hideTip() { tip.style.display = "none"; }
+function showTip(ev, p) {
+  const T = ix(p.x), y = iy(p.y);
+  let h;
+  if (S.drag && S.drag.kind) {
+    h = `<b>${RAYNAME[S.drag.kind]} = ${pow10html(S.drag.v)}${S.drag.kind === "O" ? " atm" : ""}</b>`;
+  } else if (S.hover) {
+    const g = G(S.hover, T);
+    h = `<b>${RX[S.hover].eq}</b>${RX[S.hover].approx ? " ≈" : ""}<br>${fmtT(T)}: ΔG° = ${fmtG(g)}<br>p(O₂)<sub>eq</sub> = ${pow10html(logpO2(T, g))} atm`;
+  } else if (T > 5) {
+    h = `${fmtT(T)}, ${fmtG(y)}<br><span style="color:var(--text2)">p(O₂) = ${pow10html(logpO2(T, y))} atm · H₂/H₂O = ${pow10html(T >= T298 ? logH(T, y) : rayV("H", T, y))} · CO/CO₂ = ${pow10html(T >= T298 ? logC(T, y) : rayV("C", T, y))}</span>`;
+  } else { hideTip(); return; }
+  tip.innerHTML = h; tip.style.display = "block";
+  const box = tip.parentElement.getBoundingClientRect();
+  let left = ev.clientX - box.left + 14, top = ev.clientY - box.top + 14;
+  if (left + tip.offsetWidth > box.width - 4) left = ev.clientX - box.left - tip.offsetWidth - 14;
+  tip.style.left = left + "px"; tip.style.top = top + "px";
+}
+
+// legend
+document.getElementById("legend").innerHTML = `
+  <span><i style="border-color:var(--line)"></i>Metal/oxide</span>
+  <span><i style="border-color:var(--gas)"></i>C, CO, H₂</span>
+  <span><i style="border-color:var(--line);border-top-style:dashed"></i>Metastable or ≈ approximate</span>
+  <span><i style="border-color:var(--selA)"></i>A</span><span><i style="border-color:var(--selB)"></i>B</span>
+  <span><i style="border-color:var(--rayO)"></i>p(O₂)</span><span><i style="border-color:var(--rayH)"></i>H₂/H₂O</span><span><i style="border-color:var(--rayC)"></i>CO/CO₂</span>
+  <span><svg width="14" height="14"><rect x="1" y="1" width="12" height="12" fill="none" stroke="currentColor"/></svg>metal melts (M) / boils (B)</span>
+  <span><svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor"/></svg>oxide melts</span>`;
+
+setMode("select");
+update();
+</script>
+</body>
+</html>
