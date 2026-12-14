@@ -11,10 +11,10 @@
   --surface: #ffffff;
   --border: #dcdcd8;
   --text: #191919;
-  --text2: #5f5f5f;
-  --grid: #ececea;
-  --axis: #9a9a96;
-  --line: #9b9b97;
+  --text2: #4d4d4d;
+  --grid: #e4e4e1;
+  --axis: #7d7d79;
+  --line: #808080;
   --line-hi: #3d3d3b;
   --gas: #2b2b2b;
   --selA: #257de0;
@@ -164,7 +164,7 @@ details summary { cursor: pointer; font-weight: 600; }
   <section class="main">
     <div class="card plotcard">
       <div class="legend" id="legend"></div>
-      <svg id="plot" viewBox="0 0 1100 818" aria-label="Ellingham diagram"></svg>
+      <svg id="plot" viewBox="0 0 1120 850" aria-label="Ellingham diagram"></svg>
       <div id="tip"></div>
     </div>
 
@@ -221,8 +221,8 @@ const CLASSIC = ["Ag2O","Cu2O","PbO","NiO","CoO","FeO","SnO2","ZnO","Cr2O3","MnO
 const METASTABLE = { FeO: [[0, 843]], Fe3O4: [[0, 843]], Fe3O4m: [[843, 1e9]] };
 const GROUPS = [["metal","Metal / oxide"],["higher","Higher oxides"],["gas","Carbon and hydrogen"]];
 
-const W = 1100, H = 818;
-const M = { l: 74, r: 200, t: 64, b: 128 };
+const W = 1120, H = 850;
+const M = { l: 84, r: 222, t: 72, b: 150 };
 const X0 = M.l, X1 = W - M.r, Y0 = M.t, Y1 = H - M.b;
 const TMIN = 0, TMAX = 2273.15, GMIN = -1300, GMAX = 200;
 const T298 = 298.15;
@@ -370,8 +370,8 @@ function segments(id) {  // [{lo, hi, meta}]
 
 const RAYCOL = { O: "rayO", H: "rayH", C: "rayC" };
 const RAYNAME = { O: "p(O₂)", H: "H₂/H₂O", C: "CO/CO₂" };
-const LANE_R = { O: X1 + 10, H: X1 + 72, C: X1 + 134 };
-const LANE_B = { O: Y1 + 14, H: Y1 + 46, C: Y1 + 78 };
+const LANE_R = { O: X1 + 10, H: X1 + 80, C: X1 + 150 };
+const LANE_B = { O: Y1 + 14, H: Y1 + 54, C: Y1 + 94 };
 
 function scaleTicks(kind) {
   const range = kind === "O" ? [-220, 6] : [-16, 18];
@@ -385,7 +385,7 @@ function scaleTicks(kind) {
   const pri = k => (k % 10 === 0 ? 0 : k % 5 === 0 ? 1 : k % 2 === 0 ? 2 : 3);
   const kept = { right: [], bottom: [] };
   [...ticks].sort((a, b) => pri(a.k) - pri(b.k) || Math.abs(a.k) - Math.abs(b.k)).forEach(t => {
-    const gap = t.edge === "right" ? 13 : 30;
+    const gap = t.edge === "right" ? 16 : 40;
     if (kept[t.edge].every(o => Math.abs(o.px - t.px) >= gap)) { kept[t.edge].push(t); t.label = true; }
   });
   return ticks;
@@ -398,13 +398,13 @@ function laneLabel(kind, e, v, digits, cls = "") {
   if (e.edge === "right") {
     const x = LANE_R[kind], y = sy(e.y);
     return `<line x1="${X1}" y1="${y}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="1" stroke-dasharray="2 2"/>
-      <rect x="${x - 2}" y="${y - 9}" width="52" height="17" rx="4" fill="${col}"/>
-      <text x="${x + 24}" y="${y + 4}" font-size="11.5" text-anchor="middle" fill="#fff" font-weight="600">${supSVG(v, digits)}</text>`;
+      <rect x="${x - 2}" y="${y - 10}" width="60" height="20" rx="4" fill="${col}"/>
+      <text x="${x + 28}" y="${y + 5}" font-size="13" text-anchor="middle" fill="#fff" font-weight="600">${supSVG(v, digits)}</text>`;
   }
   const x = sx(e.T), y = LANE_B[kind];
   return `<line x1="${x}" y1="${Y1}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="1" stroke-dasharray="2 2"/>
-    <rect x="${x - 26}" y="${y - 2}" width="52" height="17" rx="4" fill="${col}"/>
-    <text x="${x}" y="${y + 11}" font-size="11.5" text-anchor="middle" fill="#fff" font-weight="600">${supSVG(v, digits)}</text>`;
+    <rect x="${x - 30}" y="${y - 2}" width="60" height="20" rx="4" fill="${col}"/>
+    <text x="${x}" y="${y + 13}" font-size="13" text-anchor="middle" fill="#fff" font-weight="600">${supSVG(v, digits)}</text>`;
 }
 
 function drawRay(kind, v, opts = {}) {
@@ -412,7 +412,7 @@ function drawRay(kind, v, opts = {}) {
   const e = rayExit(kind, v);
   const hi = e ? e.T : TMAX;
   const extra = [T298];
-  let s = `<path d="${pathFor(T => rayY(kind, v, T), 0, hi, 120, extra)}" fill="none" stroke="${col}" stroke-width="${opts.w || 2}" ${opts.dash ? `stroke-dasharray="${opts.dash}"` : ""} opacity="${opts.op || 1}"/>`;
+  let s = `<path d="${pathFor(T => rayY(kind, v, T), 0, hi, 120, extra)}" fill="none" stroke="${col}" stroke-width="${opts.w || 2.6}" ${opts.dash ? `stroke-dasharray="${opts.dash}"` : ""} opacity="${opts.op || 1}"/>`;
   if (opts.label !== false) s += laneLabel(kind, e, v, opts.digits ?? 1);
   return s;
 }
@@ -422,56 +422,65 @@ function render() {
   const vis = D.reactions.filter(r => S.visible.has(r.id) || r.id === S.A || r.id === S.B || (S.eq && r.id === S.eq.id));
   // defs + clip
   s += `<defs><clipPath id="clip"><rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}"/></clipPath></defs>`;
-  s += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" fill="var(--surface)" stroke="var(--axis)"/>`;
-  // grid + y axis
-  for (let g = GMIN; g <= GMAX; g += 100) {
-    s += `<line x1="${X0}" x2="${X1}" y1="${sy(g)}" y2="${sy(g)}" stroke="${g === 0 ? "var(--axis)" : "var(--grid)"}" stroke-width="${g === 0 ? 1.2 : 1}"/>`;
-    s += `<text x="${X0 - 7}" y="${sy(g) + 4}" font-size="12" text-anchor="end" fill="var(--text2)">${minus(g)}</text>`;
+  s += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" fill="var(--surface)"/>`;
+  // y axis: grid at majors, major ticks every 100 kJ (labelled), minor every 20 kJ
+  for (let g = GMIN; g <= GMAX; g += 20) {
+    const y = sy(g), major = g % 100 === 0;
+    if (major) {
+      s += `<line x1="${X0}" x2="${X1}" y1="${y}" y2="${y}" stroke="${g === 0 ? "var(--text)" : "var(--grid)"}" stroke-width="${g === 0 ? 1.4 : 1}"/>`;
+      s += `<text x="${X0 - 12}" y="${y + 5}" font-size="14" font-weight="600" text-anchor="end" fill="var(--text)">${minus(g)}</text>`;
+    }
+    s += `<line x1="${X0 - (major ? 8 : 4)}" x2="${X0}" y1="${y}" y2="${y}" stroke="var(--text)" stroke-width="${major ? 1.6 : 1}"/>`;
   }
-  s += `<text transform="translate(18 ${(Y0 + Y1) / 2}) rotate(-90)" font-size="13" text-anchor="middle" fill="var(--text)">ΔG° = RT ln p(O₂)  (kJ per mol O₂)</text>`;
-  // T axis on top
-  const tt = S.unit === "C" ? { step: 200, from: 0, to: 2000, off: 273.15 } : { step: 250, from: 0, to: 2250, off: 0 };
-  for (let t = tt.from; t <= tt.to + 1e-6; t += tt.step) {
-    const T = t + tt.off, x = sx(T);
-    s += `<line x1="${x}" x2="${x}" y1="${Y0}" y2="${Y1}" stroke="var(--grid)"/>`;
-    s += `<line x1="${x}" x2="${x}" y1="${Y0 - 5}" y2="${Y0}" stroke="var(--axis)"/>`;
-    s += `<text x="${x}" y="${Y0 - 9}" font-size="12" text-anchor="middle" fill="var(--text2)">${t}</text>`;
+  s += `<text transform="translate(20 ${(Y0 + Y1) / 2}) rotate(-90)" font-size="15" font-weight="700" text-anchor="middle" fill="var(--text)">ΔG° = RT ln p(O₂)  (kJ per mol O₂)</text>`;
+  // T axis on top: major ticks labelled, minor ticks between
+  const tt = S.unit === "C" ? { step: 200, minor: 50, from: -250, to: 2000, off: 273.15 } : { step: 250, minor: 50, from: 0, to: 2250, off: 0 };
+  for (let t = tt.from; t <= tt.to + 1e-6; t += tt.minor) {
+    const T = t + tt.off; if (T < TMIN - 1e-6 || T > TMAX + 1e-6) continue;
+    const x = sx(T), major = t % tt.step === 0 && t >= 0;
+    if (major) {
+      s += `<line x1="${x}" x2="${x}" y1="${Y0}" y2="${Y1}" stroke="var(--grid)"/>`;
+      s += `<text x="${x}" y="${Y0 - 13}" font-size="14" font-weight="600" text-anchor="middle" fill="var(--text)">${t}</text>`;
+    }
+    s += `<line x1="${x}" x2="${x}" y1="${Y0 - (major ? 8 : 4)}" y2="${Y0}" stroke="var(--text)" stroke-width="${major ? 1.6 : 1}"/>`;
   }
-  if (S.unit === "C") s += `<text x="${X0}" y="${Y0 - 9}" font-size="11" text-anchor="middle" fill="var(--text2)">−273</text>`;
-  s += `<text x="${(X0 + X1) / 2}" y="${Y0 - 34}" font-size="13" text-anchor="middle" fill="var(--text)">Temperature (${S.unit === "C" ? "°C" : "K"})</text>`;
+  if (S.unit === "C") s += `<text x="${X0}" y="${Y0 - 13}" font-size="12" font-weight="600" text-anchor="middle" fill="var(--text2)">−273</text>`;
+  s += `<text x="${(X0 + X1) / 2}" y="${Y0 - 38}" font-size="15" font-weight="700" text-anchor="middle" fill="var(--text)">Temperature (${S.unit === "C" ? "°C" : "K"})</text>`;
+  s += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" fill="none" stroke="var(--text)" stroke-width="1.6"/>`;
 
-  // nomograph scales
+  // nomograph scales: labelled decades are major ticks, the rest minor
   if (S.showScales) {
     ["O", "H", "C"].forEach(kind => {
       const col = css(RAYCOL[kind]);
       const ticks = scaleTicks(kind);
       const xr = LANE_R[kind], yb = LANE_B[kind];
-      s += `<line x1="${xr}" y1="${Y0}" x2="${xr}" y2="${Y1}" stroke="${col}" stroke-width="1.5" opacity=".55"/>`;
-      s += `<line x1="${X0}" y1="${yb}" x2="${X1}" y2="${yb}" stroke="${col}" stroke-width="1.5" opacity=".55"/>`;
-      s += `<text x="${xr + 2}" y="${Y0 - 28}" font-size="11.5" fill="var(--text)" font-weight="600">${RAYNAME[kind]}</text>`;
-      s += `<text x="${X1 + 6}" y="${yb + 4}" font-size="11.5" fill="var(--text)" font-weight="600">${RAYNAME[kind]}</text>`;
+      s += `<line x1="${xr}" y1="${Y0}" x2="${xr}" y2="${Y1}" stroke="${col}" stroke-width="2"/>`;
+      s += `<line x1="${X0}" y1="${yb}" x2="${X1}" y2="${yb}" stroke="${col}" stroke-width="2"/>`;
+      s += `<text x="${xr}" y="${Y0 - 30}" font-size="13" fill="var(--text)" font-weight="700">${RAYNAME[kind]}</text>`;
+      s += `<text x="${X1 + 8}" y="${yb + 5}" font-size="13" fill="var(--text)" font-weight="700">${RAYNAME[kind]}</text>`;
       let lastR = -1e9, lastB = -1e9;
       ticks.sort((a, b) => a.px - b.px).forEach(t => {
         if (!t.label) {
-          if (t.edge === "right") { if (Math.abs(t.px - lastR) < 3.5) return; lastR = t.px; }
-          else { if (Math.abs(t.px - lastB) < 3.5) return; lastB = t.px; }
+          if (t.edge === "right") { if (Math.abs(t.px - lastR) < 4) return; lastR = t.px; }
+          else { if (Math.abs(t.px - lastB) < 4) return; lastB = t.px; }
         }
+        const len = t.label ? 9 : 5, w = t.label ? 1.8 : 1.1;
         if (t.edge === "right") {
-          s += `<line x1="${xr}" x2="${xr + (t.label ? 7 : 4)}" y1="${t.px}" y2="${t.px}" stroke="${col}"/>`;
-          if (t.label) s += `<text x="${xr + 10}" y="${t.px + 4}" font-size="10.5" fill="var(--text2)">${supSVG(t.k, 0)}</text>`;
+          s += `<line x1="${xr}" x2="${xr + len}" y1="${t.px}" y2="${t.px}" stroke="${col}" stroke-width="${w}"/>`;
+          if (t.label) s += `<text x="${xr + 12}" y="${t.px + 5}" font-size="12.5" font-weight="600" fill="var(--text)">${supSVG(t.k, 0)}</text>`;
         } else {
-          s += `<line x1="${t.px}" x2="${t.px}" y1="${yb}" y2="${yb + (t.label ? 7 : 4)}" stroke="${col}"/>`;
-          if (t.label) s += `<text x="${t.px}" y="${yb + 19}" font-size="10.5" text-anchor="middle" fill="var(--text2)">${supSVG(t.k, 0)}</text>`;
+          s += `<line x1="${t.px}" x2="${t.px}" y1="${yb}" y2="${yb + len}" stroke="${col}" stroke-width="${w}"/>`;
+          if (t.label) s += `<text x="${t.px}" y="${yb + 24}" font-size="12.5" font-weight="600" text-anchor="middle" fill="var(--text)">${supSVG(t.k, 0)}</text>`;
         }
       });
     });
-    s += `<text x="${X0}" y="${H - 4}" font-size="10.5" fill="var(--text2)">Scales: p(O₂) in atm; H₂/H₂O = p(H₂)/p(H₂O); CO/CO₂ = p(CO)/p(CO₂). Read a line where it leaves the plot.</text>`;
+    s += `<text x="${X0}" y="${H - 6}" font-size="12" fill="var(--text2)">Scales: p(O₂) in atm; H₂/H₂O = p(H₂)/p(H₂O); CO/CO₂ = p(CO)/p(CO₂). Read a line where it leaves the plot.</text>`;
   }
 
   // pivots
   [["O", 0, "rayO"], ["H", PIV.H, "rayH"], ["C", PIV.C, "rayC"]].forEach(([n, g, c]) => {
-    s += `<circle cx="${X0}" cy="${sy(g)}" r="5" fill="var(--${c})" stroke="var(--surface)" stroke-width="2"/>`;
-    s += `<text x="${X0 + 8}" y="${sy(g) - 7}" font-size="13" font-weight="700" fill="var(--${c})">${n}</text>`;
+    s += `<circle cx="${X0}" cy="${sy(g)}" r="6" fill="var(--${c})" stroke="var(--surface)" stroke-width="2"/>`;
+    s += `<text x="${X0 + 9}" y="${sy(g) - 8}" font-size="16" font-weight="800" fill="var(--${c})">${n}</text>`;
   });
 
   s += `<g clip-path="url(#clip)">`;
@@ -487,7 +496,7 @@ function render() {
   vis.forEach(r => {
     const isA = r.id === S.A, isB = r.id === S.B, isH = S.hover === r.id, isE = S.eq && S.eq.id === r.id;
     const col = isA ? css("selA") : isB ? css("selB") : r.group === "gas" ? css("gas") : css(isH || isE ? "line-hi" : "line");
-    const w = isA || isB ? 3 : isH || isE ? 2.6 : r.group === "gas" ? 2 : 1.6;
+    const w = isA || isB ? 3.8 : isH || isE ? 3.2 : r.group === "gas" ? 2.8 : 2.2;
     segments(r.id).forEach(sg => {
       const dash = sg.meta ? "5 4" : r.group === "higher" ? "1.5 3" : (r.approx ? "8 3" : "");
       s += `<path d="${reactionPath(r.id, sg.lo, sg.hi)}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""} stroke-linejoin="round"/>`;
@@ -521,7 +530,7 @@ function render() {
   const targets = (S.A || S.B) ? [S.A, S.B].filter(Boolean) : vis.map(r => r.id);
   S.rays.forEach(ray => targets.forEach(id => {
     crossings(T => G(id, T), T => rayY(ray.kind, ray.v, T)).forEach(T => {
-      s += `<circle cx="${sx(T)}" cy="${sy(G(id, T))}" r="4" fill="var(--surface)" stroke="var(--${RAYCOL[ray.kind]})" stroke-width="2"/>`;
+      s += `<circle cx="${sx(T)}" cy="${sy(G(id, T))}" r="5" fill="var(--surface)" stroke="var(--${RAYCOL[ray.kind]})" stroke-width="2.2"/>`;
     });
   }));
   // A/B crossovers
@@ -536,9 +545,9 @@ function render() {
     const what = { M: "melts", B: "boils", S: "sublimes" }[m.kind];
     const who = m.who === "metal" ? species(r.eq).red : species(r.eq).ox;
     const shape = m.who === "metal"
-      ? `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="var(--surface)" stroke="var(--text2)"/>`
-      : `<circle cx="${x}" cy="${y}" r="6.5" fill="var(--surface)" stroke="var(--text2)"/>`;
-    s += `<g>${shape}<text x="${x}" y="${y + 3.6}" font-size="9" text-anchor="middle" font-weight="700" fill="var(--text)">${m.kind}</text><title>${esc(who)} ${what} at ${fmtT(m.T)}</title></g>`;
+      ? `<rect x="${x - 7.5}" y="${y - 7.5}" width="15" height="15" fill="var(--surface)" stroke="var(--text)" stroke-width="1.4"/>`
+      : `<circle cx="${x}" cy="${y}" r="8" fill="var(--surface)" stroke="var(--text)" stroke-width="1.4"/>`;
+    s += `<g>${shape}<text x="${x}" y="${y + 4.2}" font-size="11" text-anchor="middle" font-weight="800" fill="var(--text)">${m.kind}</text><title>${esc(who)} ${what} at ${fmtT(m.T)}</title></g>`;
   }));
   s += `</g>`;
 
@@ -558,17 +567,17 @@ function render() {
 
   // line labels, left of the 298 K start, de-collided
   const labs = vis.map(r => ({ id: r.id, y: sy(G(r.id, r.pts[0][0])) })).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 11.5) labs[i].y = labs[i - 1].y + 11.5;
+  for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 14) labs[i].y = labs[i - 1].y + 14;
   for (let i = labs.length - 1; i >= 0; i--) {
-    const lim = i === labs.length - 1 ? Y1 - 3 : labs[i + 1].y - 11.5;
+    const lim = i === labs.length - 1 ? Y1 - 3 : labs[i + 1].y - 14;
     if (labs[i].y > lim) labs[i].y = lim;
   }
   labs.forEach(l => {
     const r = RX[l.id];
     const col = l.id === S.A ? css("selA") : l.id === S.B ? css("selB") : "var(--text)";
     const y0 = sy(G(l.id, r.pts[0][0])), xl = sx(r.pts[0][0]);
-    s += `<line x1="${xl - 3}" y1="${l.y - 3.5}" x2="${xl}" y2="${y0}" stroke="var(--axis)" stroke-width=".7"/>`;
-    s += `<text x="${xl - 5}" y="${l.y}" font-size="11" text-anchor="end" fill="${col}" font-weight="${l.id === S.A || l.id === S.B ? 700 : 500}">${LABEL[l.id]}${r.approx ? " ≈" : ""}</text>`;
+    s += `<line x1="${xl - 3}" y1="${l.y - 4.5}" x2="${xl}" y2="${y0}" stroke="var(--axis)" stroke-width="1"/>`;
+    s += `<text x="${xl - 5}" y="${l.y}" font-size="13" text-anchor="end" fill="${col}" font-weight="${l.id === S.A || l.id === S.B ? 800 : 650}">${LABEL[l.id]}${r.approx ? " ≈" : ""}</text>`;
   });
 
   // live drag preview
