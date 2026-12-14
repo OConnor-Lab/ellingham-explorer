@@ -39,6 +39,7 @@ body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI",
   background: var(--bg); color: var(--text); }
 header { padding: 14px 22px 8px; }
 header h1 { margin: 0; font-size: 21px; font-weight: 650; }
+header .course { font-size: 13px; font-weight: 600; color: var(--text2); margin-top: 2px; }
 header .sub { color: var(--text2); font-size: 13px; margin-top: 2px; }
 .wrap { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; padding: 6px 22px 22px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
@@ -98,6 +99,7 @@ details summary { cursor: pointer; font-weight: 600; }
 <body>
 <header>
   <h1>Ellingham Diagram Explorer</h1>
+  <div class="course">Companion to 27-798 Thermodynamics of Materials, Carnegie Mellon University</div>
   <div class="sub">Standard Gibbs energy of oxide formation per mole O₂, with p(O₂), H₂/H₂O and CO/CO₂ nomographs. Lines are computed from tabulated thermochemical data (sources below).</div>
 </header>
 
